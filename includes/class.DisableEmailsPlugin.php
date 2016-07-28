@@ -1,5 +1,9 @@
 <?php
 
+if (!defined('ABSPATH')) {
+	exit;
+}
+
 /**
 * class for managing the plugin
 */
@@ -28,12 +32,12 @@ class DisableEmailsPlugin {
 	*/
 	private function __construct() {
 		static $defaults = array (
-			'wp_mail' => 1,
-			'wp_mail_from' => 1,
-			'wp_mail_from_name' => 1,
-			'wp_mail_content_type' => 1,
-			'wp_mail_charset' => 1,
-			'phpmailer_init' => 1,
+			'wp_mail'				=> 1,
+			'wp_mail_from'			=> 1,
+			'wp_mail_from_name'		=> 1,
+			'wp_mail_content_type'	=> 1,
+			'wp_mail_charset'		=> 1,
+			'phpmailer_init'		=> 1,
 		);
 
 		$this->options = (array) get_option(DISABLE_EMAILS_OPTIONS);
@@ -58,6 +62,7 @@ class DisableEmailsPlugin {
 		add_action('admin_init', array($this, 'adminInit'));
 		add_action('admin_menu', array($this, 'adminMenu'));
 		add_action('admin_notices', array($this, 'showWarningAlreadyDefined'));
+		add_filter('dashboard_glance_items', array($this, 'dashboardStatus'), 99);
 		add_filter('plugin_row_meta', array($this, 'addPluginDetailsLinks'), 10, 2);
 	}
 
@@ -122,7 +127,7 @@ class DisableEmailsPlugin {
 			$links[] = sprintf('<a href="https://wordpress.org/support/plugin/disable-emails" target="_blank">%s</a>', _x('Get help', 'plugin details links', 'disable-emails'));
 			$links[] = sprintf('<a href="https://wordpress.org/plugins/disable-emails/" target="_blank">%s</a>', _x('Rating', 'plugin details links', 'disable-emails'));
 			$links[] = sprintf('<a href="https://translate.webaware.com.au/projects/disable-emails" target="_blank">%s</a>', _x('Translate', 'plugin details links', 'disable-emails'));
-			$links[] = sprintf('<a href="http://shop.webaware.com.au/downloads/disable-emails/" target="_blank">%s</a>', _x('Donate', 'plugin details links', 'disable-emails'));
+			$links[] = sprintf('<a href="http://shop.webaware.com.au/donations/?donation_for=Disable+Emails" target="_blank">%s</a>', _x('Donate', 'plugin details links', 'disable-emails'));
 		}
 
 		return $links;
@@ -135,6 +140,18 @@ class DisableEmailsPlugin {
 		if (!$this->wpmailReplaced) {
 			include DISABLE_EMAILS_PLUGIN_ROOT . 'views/warn-already-defined.php';
 		}
+	}
+
+	/**
+	* show on admin dashboard that emails have been disabled
+	* @param array $glances
+	*/
+	public function dashboardStatus($glances) {
+		if ($this->wpmailReplaced) {
+			$glances[] = sprintf('<li style="float:none"><i class="dashicons dashicons-email"></i> %s</li>', __('Emails are disabled.', 'disable-emails'));
+		}
+
+		return $glances;
 	}
 
 	/**
