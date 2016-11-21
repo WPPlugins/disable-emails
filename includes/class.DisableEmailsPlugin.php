@@ -31,31 +31,17 @@ class DisableEmailsPlugin {
 	* hook into WordPress
 	*/
 	private function __construct() {
-		static $defaults = array (
+		$defaults = array (
 			'wp_mail'				=> 1,
 			'wp_mail_from'			=> 1,
 			'wp_mail_from_name'		=> 1,
 			'wp_mail_content_type'	=> 1,
 			'wp_mail_charset'		=> 1,
 			'phpmailer_init'		=> 1,
+			'buddypress'			=> 1,
 		);
 
-		$this->options = (array) get_option(DISABLE_EMAILS_OPTIONS);
-
-		if (isset($this->options['callFilterWpMail'])) {
-			// upgrade old wp_mail option to one option per hook name, matching old setting
-			foreach (array_keys($defaults) as $key) {
-				$this->options[$key] = $this->options['callFilterWpMail'];
-			}
-			unset($this->options['callFilterWpMail']);
-		}
-
-		if (count(array_diff(array_keys($defaults), array_keys($this->options))) > 0) {
-			// options not yet saved, or new options added; need to update and save
-			$this->options = array_merge($defaults, $this->options);
-			unset($this->options[0]);
-			update_option(DISABLE_EMAILS_OPTIONS, $this->options);
-		}
+		$this->options = get_option(DISABLE_EMAILS_OPTIONS, $defaults);
 
 		// add hooks
 		add_action('init', array($this, 'init'));
@@ -64,6 +50,11 @@ class DisableEmailsPlugin {
 		add_action('admin_notices', array($this, 'showWarningAlreadyDefined'));
 		add_filter('dashboard_glance_items', array($this, 'dashboardStatus'), 99);
 		add_filter('plugin_row_meta', array($this, 'addPluginDetailsLinks'), 10, 2);
+
+		// maybe stop BuddyPress emails too
+		if (!empty($options['buddypress'])) {
+			add_filter('bp_email_use_wp_mail', '__return_true');
+		}
 	}
 
 	/**
@@ -111,6 +102,7 @@ class DisableEmailsPlugin {
 			'wp_mail_content_type',
 			'wp_mail_charset',
 			'phpmailer_init',
+			'buddypress',
 		);
 		foreach ($hooknames as $name) {
 			$output[$name] = empty($input[$name]) ? 0 : 1;
@@ -126,8 +118,8 @@ class DisableEmailsPlugin {
 		if ($file == DISABLE_EMAILS_PLUGIN_NAME) {
 			$links[] = sprintf('<a href="https://wordpress.org/support/plugin/disable-emails" target="_blank">%s</a>', _x('Get help', 'plugin details links', 'disable-emails'));
 			$links[] = sprintf('<a href="https://wordpress.org/plugins/disable-emails/" target="_blank">%s</a>', _x('Rating', 'plugin details links', 'disable-emails'));
-			$links[] = sprintf('<a href="https://translate.webaware.com.au/projects/disable-emails" target="_blank">%s</a>', _x('Translate', 'plugin details links', 'disable-emails'));
-			$links[] = sprintf('<a href="http://shop.webaware.com.au/donations/?donation_for=Disable+Emails" target="_blank">%s</a>', _x('Donate', 'plugin details links', 'disable-emails'));
+			$links[] = sprintf('<a href="https://translate.wordpress.org/projects/wp-plugins/disable-emails" target="_blank">%s</a>', _x('Translate', 'plugin details links', 'disable-emails'));
+			$links[] = sprintf('<a href="https://shop.webaware.com.au/donations/?donation_for=Disable+Emails" target="_blank">%s</a>', _x('Donate', 'plugin details links', 'disable-emails'));
 		}
 
 		return $links;
@@ -148,7 +140,7 @@ class DisableEmailsPlugin {
 	*/
 	public function dashboardStatus($glances) {
 		if ($this->wpmailReplaced) {
-			$glances[] = sprintf('<li style="float:none"><i class="dashicons dashicons-email"></i> %s</li>', __('Emails are disabled.', 'disable-emails'));
+			$glances[] = sprintf('<li style="float:none"><i class="dashicons dashicons-email" aria-hidden="true"></i> %s</li>', __('Emails are disabled.', 'disable-emails'));
 		}
 
 		return $glances;
