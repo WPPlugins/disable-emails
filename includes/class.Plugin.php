@@ -45,13 +45,29 @@ class Plugin {
 		add_action('admin_init', [$this, 'adminInit']);
 		add_action('admin_menu', [$this, 'adminMenu']);
 		add_action('admin_enqueue_scripts', [$this, 'settingsScripts']);
-		add_action('admin_print_styles-' . self::SETTINGS_HOOK_SUFFIX, [$this, 'settingsStyles']);
+		add_action('admin_print_styles-' . self::SETTINGS_HOOK_SUFFIX, [$this, 'adminStyles']);
 		add_action('plugin_action_links_' . DISABLE_EMAILS_PLUGIN_NAME, [$this, 'pluginActionLinks']);
 		add_action('admin_notices', [$this, 'showWarningAlreadyDefined']);
 		add_filter('dashboard_glance_items', [$this, 'dashboardStatus'], 99);
 		add_filter('plugin_row_meta', [$this, 'addPluginDetailsLinks'], 10, 2);
 
 		$settings = get_plugin_settings();
+
+		// maybe add an indicator that emails are disabled
+		if ($this->wpmailReplaced) {
+			switch (apply_filters('disable_emails_indicator', $settings['indicator'])) {
+
+				case INDICATOR_TOOLBAR:
+					add_action('admin_bar_menu', [$this, 'showIndicatorToolbar'], 500);
+					add_action('admin_print_styles', [$this, 'adminStyles']);
+					break;
+
+				case INDICATOR_NOTICE:
+					add_action('admin_notices', [$this, 'showIndicatorNotice']);
+					break;
+
+			}
+		}
 
 		// maybe stop BuddyPress emails too
 		if (!empty($settings['buddypress'])) {
@@ -81,6 +97,14 @@ class Plugin {
 	}
 
 	/**
+	* enqueue styles for admin
+	*/
+	public function adminStyles() {
+		$ver = SCRIPT_DEBUG ? time() : DISABLE_EMAILS_VERSION;
+		wp_enqueue_style('disable-emails', plugins_url('css/admin.css', DISABLE_EMAILS_PLUGIN_FILE), [], $ver);
+	}
+
+	/**
 	* settings admin scripts
 	* @param string $hook_suffix
 	*/
@@ -101,13 +125,6 @@ class Plugin {
 	}
 
 	/**
-	* settings admin styles
-	*/
-	public function settingsStyles() {
-		require DISABLE_EMAILS_PLUGIN_ROOT . 'views/settings-css.php';
-	}
-
-	/**
 	* settings admin
 	*/
 	public function settingsPage() {
@@ -120,6 +137,12 @@ class Plugin {
 			$has_mu_plugin = mu_plugin_manage($_GET['action']);
 		}
 
+		$indicators = [
+			INDICATOR_TOOLBAR		=> _x('Toolbar indicator', 'admin indicator setting', 'disable-emails'),
+			INDICATOR_NOTICE		=> _x('notice on all admin pages', 'admin indicator setting', 'disable-emails'),
+			INDICATOR_NONE			=> _x('no indicator', 'admin indicator setting', 'disable-emails'),
+		];
+
 		require DISABLE_EMAILS_PLUGIN_ROOT . 'views/settings-form.php';
 	}
 
@@ -131,7 +154,12 @@ class Plugin {
 	public function settingsValidate($input) {
 		$output = [];
 
-		$hooknames = [
+		$output['indicator'] = isset($input['indicator']) ? $input['indicator'] : INDICATOR_TOOLBAR;
+		if (!in_array($output['indicator'], [INDICATOR_NONE, INDICATOR_TOOLBAR, INDICATOR_NOTICE])) {
+			add_settings_error(OPT_SETTINGS, 'indicator', _x('Indicator is invalid', 'settings error', 'disable-emails'));
+		}
+
+		$checkboxes = [
 			'wp_mail',
 			'wp_mail_from',
 			'wp_mail_from_name',
@@ -141,7 +169,7 @@ class Plugin {
 			'buddypress',
 			'events_manager',
 		];
-		foreach ($hooknames as $name) {
+		foreach ($checkboxes as $name) {
 			$output[$name] = empty($input[$name]) ? 0 : 1;
 		}
 
@@ -188,23 +216,38 @@ class Plugin {
 	}
 
 	/**
+	* admin notice for indicator of disabled emails status
+	*/
+	public function showIndicatorNotice() {
+		if (current_user_can('activate_plugins') && current_user_can('manage_options')) {
+			include DISABLE_EMAILS_PLUGIN_ROOT . 'views/indicator-notice.php';
+		}
+	}
+
+	/**
+	* Toolbar indicator of disabled emails status
+	* @param WP_Admin_Bar $admin_bar
+	*/
+	public function showIndicatorToolbar($admin_bar) {
+		if (current_user_can('activate_plugins') && current_user_can('manage_options')) {
+			$admin_bar->add_node([
+				'id'		=> 'disable-emails-indicator',
+				'title'		=> sprintf('<span class="ab-icon"></span><span class="screen-reader-text">%s</span>', __('Disable Emails', 'disable-emails')),
+				'href'		=> admin_url('options-general.php?page=disable-emails'),
+				'meta'		=> [
+					'title' => get_status_message(),
+				],
+			]);
+		}
+	}
+
+	/**
 	* show on admin dashboard that emails have been disabled
 	* @param array $glances
 	*/
 	public function dashboardStatus($glances) {
 		if ($this->wpmailReplaced) {
-			if (defined('DISABLE_EMAILS_MU_PLUGIN') && is_multisite()) {
-				/* translators: shown when emails are disabled for all sites in all networks in a multisite, with the must-use plugin */
-				$dash_msg = __('Emails are disabled for all sites.', 'disable-emails');
-			}
-			elseif (is_plugin_active_for_network(DISABLE_EMAILS_PLUGIN_NAME)) {
-				/* translators: shown when emails are disabled for all sites in a multisite network, by network-activating the plugin */
-				$dash_msg = __('Emails are disabled on this network.', 'disable-emails');
-			}
-			else {
-				/* translators: shown when emails are disabled for the current site */
-				$dash_msg = __('Emails are disabled.', 'disable-emails');
-			}
+			$dash_msg = get_status_message();
 			$glances[] = sprintf('<li style="float:none"><i class="dashicons dashicons-email" aria-hidden="true"></i> %s</li>', esc_html($dash_msg));
 		}
 
