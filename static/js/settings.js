@@ -1,22 +1,20 @@
-"use strict";
-
 (function (settings) {
   addHandler("disable-emails-mu-enable", "click", function () {
-    if (confirm(settings.msg.mu_activate)) {
+    if (window.confirm(settings.msg.mu_activate)) {
       mustUse('activate');
     }
   });
   addHandler("disable-emails-mu-disable", "click", function () {
-    if (confirm(settings.msg.mu_deactivate)) {
+    if (window.confirm(settings.msg.mu_deactivate)) {
       mustUse('deactivate');
     }
   });
   /**
-  * add an event handler to element, if element is found
-  * @param {String} selector
-  * @param {String} event
-  * @param {Function} handler
-  */
+   * add an event handler to element, if element is found
+   * @param {String} selector
+   * @param {String} event
+   * @param {Function} handler
+   */
 
   function addHandler(selector, event, handler) {
     var element = document.getElementById(selector);
@@ -26,9 +24,9 @@
     }
   }
   /**
-  * reload page with request to enable / disable the must-use plugin
-  * @param {String} action
-  */
+   * reload page with request to enable / disable the must-use plugin
+   * @param {String} action
+   */
 
 
   function mustUse(action) {
